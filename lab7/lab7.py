@@ -25,6 +25,7 @@ VARIANTS = {
 DT = 0.01
 SETTLING_BAND = 0.05
 PLOT_COLORS = ("#2466a8", "#147a6d", "#8055a2", "#b36a19")
+PLOT_STYLES = ("-", "--", "-.", (0, (5, 1.5, 1, 1.5)))
 RESULTS = Path(__file__).with_name("results")
 
 
@@ -92,9 +93,9 @@ def main():
         writer.writerow(("controller","setting","kp","kc","kr","rho","y_inf",
                          "settling_s","overshoot_pct","error_inf"))
         for index, (name, cases) in enumerate(series.items(), 1):
-            fig, ax = plt.subplots(figsize=(9, 4.8), layout="constrained")
+            fig, ax = plt.subplots(figsize=(6.5, 3.65), layout="constrained")
             latest_settling = 0
-            for case, color in zip(cases, PLOT_COLORS):
+            for case, color, line_style in zip(cases, PLOT_COLORS, PLOT_STYLES):
                 label, kp, kc, kr, controller_num, controller_den = case
                 # Для единичной отрицательной обратной связи H = N/(D+N).
                 numerator = np.polymul(plant_num, controller_num)
@@ -104,28 +105,30 @@ def main():
                 label = f"{label}, kп={kp:g}" if name == "П" else label
                 time, output = step_response(numerator, denominator, rho)
                 if rho >= 1:
-                    ax.step(time, output, where="post", color=color, label=f"{label} (неуст.)")
+                    ax.plot(time, output, color=color, linestyle=line_style,
+                            linewidth=1.5, label=f"{label} (неуст.)")
                     latest_settling = max(latest_settling, time[-1])
                     writer.writerow((name, label, kp, kc, kr, rho, "", "", "", ""))
                     continue
                 metrics = quality_metrics(time, output, numerator, denominator)
                 writer.writerow((name, label, kp, kc, kr, rho, *metrics))
                 latest_settling = max(latest_settling, metrics[1])
-                ax.step(time, output, where="post", linewidth=1.5, color=color,
-                        label=label.replace(".", ","))
-            ax.axhline(1, color="#526176", linewidth=1, linestyle=":", label="Задание")
+                # Соединяем рассчитанные отсчёты отрезками для читаемости графика.
+                ax.plot(time, output, linewidth=1.65, color=color,
+                        linestyle=line_style, label=label.replace(".", ","))
+            ax.axhline(1, color="#526176", linewidth=1, linestyle=":", label="Задание = 1")
             ax.set(xlabel="Время t, с", ylabel="Выход h(t)",
                    xlim=(0, max(1.0, 1.15 * latest_settling)))
-            ax.set_title(f"Переходные характеристики · {name}-регулятор", loc="left",
-                         fontsize=15, fontweight="bold", color="#172638", pad=12)
+            ax.set_title(f"{name}-регулятор · отклик на единичный скачок", loc="left",
+                         fontsize=12, fontweight="bold", color="#172638", pad=9)
             ax.set_title(f"Вариант {VARIANT}", loc="right", fontsize=10,
-                         color="#526176", pad=12)
+                         color="#526176", pad=9)
             ax.set_facecolor("#f8fafc")
             ax.set_axisbelow(True)
             ax.grid(color="#d7e1eb", linewidth=0.7)
             ax.tick_params(colors="#445368", labelsize=10)
-            ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.17), ncols=5,
-                      frameon=False, fontsize=9)
+            ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.20), ncols=3,
+                      frameon=False, fontsize=9.5, columnspacing=1.2)
             fig.savefig(RESULTS / f"response_{index}.png", dpi=300, facecolor="white")
             plt.close(fig)
 

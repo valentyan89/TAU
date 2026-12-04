@@ -14,6 +14,7 @@ WARMUP_COUNT = 512  # Отсчёты для затухания начально�
 PLOT_COUNT = 240  # Общий фрагмент для сравнения формы входа и выходов.
 FREQUENCY_COUNT = 16385
 FILTER_COLORS = ("#2466a8", "#b36a19", "#147a6d")
+FILTER_LINE_STYLES = ("-", "--", "-.")
 RESULTS = Path(__file__).with_name("results")
 
 
@@ -61,17 +62,19 @@ def main():
     sample_indices = np.arange(PLOT_COUNT)
     frequencies = np.linspace(0, np.pi, FREQUENCY_COUNT)
     filters = build_filters()
-    fig, axes = plt.subplots(4, 1, figsize=(10, 8), sharex=True, layout="constrained")
+    fig, axes = plt.subplots(4, 1, figsize=(6.5, 6), sharex=True, layout="constrained")
     axes[0].plot(sample_indices, input_samples[:PLOT_COUNT], color="#516278", linewidth=0.9)
     style_axes(axes[0], "Входной белый шум")
-    fig_freq, ax_freq = plt.subplots(figsize=(9, 4.8), layout="constrained")
+    fig_freq, ax_freq = plt.subplots(figsize=(6.5, 3.6), layout="constrained")
     with (RESULTS / "power.csv").open("w", encoding="utf-8-sig", newline="") as stream:
         writer = csv.writer(stream)
         writer.writerow(("filter","theoretical_power","sample_power","sample_mean",
                          "sample_variance","output_to_input_power"))
         input_power = np.mean(input_samples**2)
         writer.writerow(("Вход", 1, input_power, input_samples.mean(), input_samples.var(), 1))
-        for ax, (name, sections), color in zip(axes[1:], filters, FILTER_COLORS):
+        for ax, (name, sections), color, line_style in zip(
+            axes[1:], filters, FILTER_COLORS, FILTER_LINE_STYLES
+        ):
             output = signal.sosfilt(sections, noise)[WARMUP_COUNT:]
             magnitude, theoretical_power = spectral_power(sections, frequencies)
             sample_power = np.mean(output**2)
@@ -81,15 +84,16 @@ def main():
             ax.plot(sample_indices, output[:PLOT_COUNT], color=color, linewidth=1)
             style_axes(ax, name)
             ax_freq.plot(frequencies / np.pi, magnitude, color=color,
-                         linewidth=1.6, label=name)
+                         linestyle=line_style, linewidth=1.6, label=name)
     for ax in axes:
         ax.set_ylabel("Амплитуда")
         ax.set_ylim(-4, 4)
+        ax.set_yticks([-4, -2, 0, 2, 4])
     axes[-1].set_xlabel("Номер отсчёта")
     axes[-1].set_xlim(0, PLOT_COUNT - 1)
     ax_freq.set(xlabel="Нормированная частота ω/π", ylabel="Модуль |H|", xlim=(0, 1))
     style_axes(ax_freq, "Амплитудно-частотные характеристики")
-    ax_freq.legend(loc="upper center", bbox_to_anchor=(0.5, -0.17), ncols=3,
+    ax_freq.legend(loc="upper center", bbox_to_anchor=(0.5, -0.19), ncols=2,
                    frameon=False, fontsize=9)
     fig.savefig(RESULTS / "signals.png", dpi=300, facecolor="white")
     fig_freq.savefig(RESULTS / "frequency_response.png", dpi=300, facecolor="white")
